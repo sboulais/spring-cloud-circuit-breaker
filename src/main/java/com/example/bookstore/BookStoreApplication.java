@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class SpringCloudCircuitBreakerApplication {
+public class BookStoreApplication {
 	public static void main(String[] args) {
-		SpringApplication.run(SpringCloudCircuitBreakerApplication.class, args);
+		SpringApplication.run(BookStoreApplication.class, args);
 	}
 }
