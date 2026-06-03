@@ -12,16 +12,23 @@ import reactor.core.publisher.Mono;
 public class BookService {
 
     private static final Logger LOG = LoggerFactory.getLogger(BookService.class);
+
+    // Utilise un client HTTP réactif non bloquant permettant la communication
+    // asynchrone avec le service de recommandation de livres.
     private final WebClient webClient;
-    private final ReactiveCircuitBreaker recommendedBooksCircuitBreaker;
+
+    // Par conséquant, on utilise aussi un circuit breaker réactif.
+    private final ReactiveCircuitBreaker circuitBreaker;
 
     public BookService(ReactiveCircuitBreakerFactory circuitBreakerFactory) {
         webClient = WebClient.builder().baseUrl("http://localhost:8090").build();
-        recommendedBooksCircuitBreaker = circuitBreakerFactory.create("recommendedBooksCircuitBreaker");
+        circuitBreaker = circuitBreakerFactory.create("circuitBreaker");
     }
 
+    // Appel le service de recommandation de livres. La requête est protégée
+    // par le circuit breaker en cas de d'indisponibilité du service.
     public Mono<String> getRecommendedBooks() {
-        return recommendedBooksCircuitBreaker.run(webClient
+        return circuitBreaker.run(webClient
                         .get()
                         .uri("/recommend")
                         .retrieve()
