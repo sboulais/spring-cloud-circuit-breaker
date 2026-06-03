@@ -5,13 +5,18 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.wiremock.spring.ConfigureWireMock;
+import org.wiremock.spring.EnableWireMock;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.*;
 import static org.junit.jupiter.api.Assertions.*;
-import static java.time.Duration.ofSeconds;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("client")
+@EnableWireMock(@ConfigureWireMock(port = 8090))
 class CircuitBreakerIntegrationTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(CircuitBreakerIntegrationTest.class);
@@ -19,22 +24,59 @@ class CircuitBreakerIntegrationTest {
     @Autowired
     private BookService bookService;
 
-    /**
-     * Ce test vérifie que la méthode getRecommendedBooks() retourne une
-     * réponse dans les 5 secondes.
-     */
     @Test
-    void should_GetResponseWithin5Seconds_When_CallingGetRecommendedBooks() {
+    void should_ReturnFallback_When_ServiceReturns500() {
+
+        // given
+        String expected = "Le service de recommandation de livres est actuellement indisponible.";
+        stubFor(get("/recommandations").willReturn(aResponse().withStatus(500)));
 
         // when
-        Mono<String> actual = bookService.getRecommendedBooks().timeout(ofSeconds(5));
+        Mono<String> actual = bookService.getRecommendedBooks();
+
+        StepVerifier
+                .create(actual)
+                .assertNext(response -> assertEquals(expected, response))
+                .verifyComplete();
+    }
+
+    @Test
+    void should_ReturnFallback_When_ServiceIsTooSlow() {
+
+        // given
+        String expected = "Le service de recommandation de livres est actuellement indisponible.";
+        stubFor(get("/recommandations").willReturn(aResponse()
+                .withStatus(200)
+                .withFixedDelay(5000)));
+
+        // when
+        Mono<String> actual = bookService.getRecommendedBooks();
 
         // then
-        StepVerifier.create(actual).assertNext(response -> {
-            LOG.info(response);
-            boolean isSuccess = response.contains("promesse");
-            boolean isFallback = response.contains("indisponible");
-            assertTrue(isSuccess || isFallback);
-        }).verifyComplete();
+        StepVerifier
+                .create(actual)
+                .assertNext(response -> assertEquals(expected, response))
+                .verifyComplete();
+    }
+
+    @Test
+    void should_NotReturnFallback_When_ServiceIsHealthy() {
+
+        // given
+        String expected = "Lire c'est voyager";
+
+        stubFor(get("/recommandations").willReturn(aResponse()
+                .withStatus(200)
+                .withBody(expected)
+                .withFixedDelay(500)));
+
+        // when
+        Mono<String> actual = bookService.getRecommendedBooks();
+
+        // then
+        StepVerifier
+                .create(actual)
+                .assertNext(response -> assertEquals(expected, response))
+                .verifyComplete();
     }
 }

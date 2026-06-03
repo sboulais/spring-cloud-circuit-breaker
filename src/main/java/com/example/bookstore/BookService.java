@@ -28,14 +28,12 @@ public class BookService {
     // Appel le service de recommandation de livres. La requête est protégée
     // par le circuit breaker en cas de d'indisponibilité du service.
     public Mono<String> getRecommendedBooks() {
-        return circuitBreaker.run(webClient
+        return circuitBreaker.run(
+                webClient
                         .get()
-                        .uri("/recommend")
+                        .uri("/recommandations")
                         .retrieve()
                         .bodyToMono(String.class),
-                throwable -> {
-                    LOG.warn("Le service de recommandation de livres est actuellement indisponible. Veuillez réessayer plus tard.");
-                    return Mono.just("Le service de recommandation de livres est actuellement indisponible. Veuillez réessayer plus tard.");
-                });
+                throwable -> Mono.just("Le service de recommandation de livres est actuellement indisponible."));
     }
 }
